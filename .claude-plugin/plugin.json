@@ -1,6 +1,6 @@
 {
   "name": "swarm-board",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run several subagents in parallel on one task, talking to each other on a shared message board.",
   "author": { "name": "HossamAbdelraof", "url": "https://github.com/HossamAbdelraof" },
   "repository": "https://github.com/HossamAbdelraof/swarm-board",

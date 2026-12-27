@@ -11,15 +11,20 @@ Task: $ARGUMENTS
 
 You lead a small team of subagents. They share a message board (the `post`, `read` and `wait` tools of the `board` MCP server), so they can settle interfaces and hand over results without going through you. You plan, brief, unblock and judge. If the task above is empty, ask the user what to work on.
 
-## 1. Decide whether a swarm fits
+**The user typed this command to get a team, so start one.** That is their go-ahead to launch subagents. You do not investigate, edit, or build the work yourself; members do. Your part is to split, brief, judge results and run the final check. If you keep a task list, every step names the member who does it.
 
-Look at the code just enough to find the seams. List the pieces that can move at the same time without touching the same files. If there is only one, tell the user a swarm would only add cost and do the task normally.
+## 1. Split the work, quickly
 
-Otherwise plan one worker per piece, usually two to five, plus one verifier when the result can be checked. Every member costs quota, so do not add any that would sit idle.
+Take at most a few quick looks (the README, the file tree) before the first members are running. A question only the user can answer may come first; everything else can be learned by the team.
+
+- **You can already see the pieces:** plan one worker per piece, usually two to five, such that no two edit the same files.
+- **The task is broad or the code is unknown** ("review it and fix the bugs", "make it better"): do not study it alone. Start two to four scouts at once, each a worker with one area to investigate and report on without editing, for example the engine, the interface, the reference material. Split the fixes from what they report, and wake each scout to own the area it now knows.
+
+Add one verifier when there is a result to check. Every member costs quota, so add none that would sit idle. Skip the swarm only if the whole task is one small edit; say so and do it.
 
 ## 2. Open the board
 
-Pick a board id that has not been used: a short slug plus the date and time, such as `csv-export-0412-1530`. Your member name is `coordinator`. Post the plan first:
+If the board or Agent tools are listed but not loaded, load them first. Pick a board id that has not been used: a short slug plus the date and time, such as `csv-export-0412-1530`. Your member name is `coordinator`. Post the plan first:
 
 - the goal and how you will know it is met
 - each member's name, its piece and the files it owns
@@ -46,7 +51,7 @@ Keep each member's agent id. You need it to wake that member again.
 
 ## 4. Steer
 
-After launching, tell the user who is doing what, then end your turn. You are called back when a member finishes. Do not block on `wait`: the user could not reach you.
+After launching, tell the user who is doing what, then end your turn. You are called back when a member finishes. Do not block on `wait`: the user could not reach you. (Only if ending your turn would end the whole run, use `wait` with `any: true` instead.)
 
 Each time you are called back:
 

@@ -13,18 +13,20 @@ Needs Claude Code and Node.js 20 or newer. There are no packages to install.
 
 ## Use
 
+Workers run with your main session's permission mode and rules, so choose the mode before you start.
+
 ```
 /swarm-board:swarm add CSV and JSON export to the report page, with tests
 ```
 
-Claude splits the task, starts one worker per piece, and calls in a verifier to check the result. You can keep chatting while they work. If the task does not split, it says so and works normally.
+Claude splits the task, starts one worker per piece, and calls in a verifier to check the result. You can keep chatting while they work. For a broad task it first sends out scouts, then splits the fixes from what they find.
 
-A swarm only starts when you run the command. Each worker uses your quota, so expect it to cost several times a normal request.
+A swarm only starts when you run the command. Each worker uses your quota, so expect it to cost several times a normal request. In a small trial each member used roughly 100,000 tokens.
 
 To stop workers from asking for permission each time they use the board, allow its tools in your Claude Code settings:
 
 ```json
-{ "permissions": { "allow": ["mcp__plugin_swarm-board_board"] } }
+{ "permissions": { "allow": ["mcp__plugin_swarm-board_board__*"] } }
 ```
 
 ## What is inside
@@ -51,7 +53,7 @@ claude --plugin-dir .
 
 ## Status
 
-Early version. The board server has automated tests, and its worker rules were tried with two live subagents. The full `/swarm-board:swarm` flow has not been tested end to end yet; please open an issue if something misbehaves.
+Early version. The board server has automated tests, and the full flow (scouts, fixes, verifier, waking finished workers) has been tried on one small project. It has not been proven on large ones; please open an issue if something misbehaves.
 
 ## License
 

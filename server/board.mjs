@@ -137,7 +137,7 @@ async function handle({ id, method, params = {} }) {
   if (method === 'notifications/cancelled') running.get(params.requestId)?.abort();
   if (id === undefined) return;
   if (method === 'initialize') {
-    return send({ id, result: { protocolVersion: params.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'swarm-board', version: '0.1.0' } } });
+    return send({ id, result: { protocolVersion: params.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'swarm-board', version: '0.1.1' } } });
   }
   if (method === 'ping') return send({ id, result: {} });
   if (method === 'tools/list') return send({ id, result: { tools: TOOLS } });
