@@ -19,7 +19,7 @@ Workers run with your main session's permission mode and rules, so choose the mo
 /swarm-board:swarm add CSV and JSON export to the report page, with tests
 ```
 
-Claude splits the task, starts one worker per piece, and calls in a verifier to check the result. You can keep chatting while they work. For a broad task it first sends out scouts, then splits the fixes from what they find.
+Claude splits the task, starts one worker per piece, and calls in a verifier to check the result. You can keep chatting while they work, and watch them on a live page. For a broad task it first sends out scouts, then splits the fixes from what they find.
 
 A swarm only starts when you run the command. Each worker uses your quota, so expect it to cost several times a normal request. In a small trial each member used roughly 100,000 tokens.
 
@@ -29,6 +29,18 @@ To stop workers from asking for permission each time they use the board, allow i
 { "permissions": { "allow": ["mcp__plugin_swarm-board_board__*"] } }
 ```
 
+## Watch the team
+
+When a swarm starts, Claude gives you a link to its live page. Each member is a socket on a switchboard, and cords join the members who call on each other. Below it is the conversation. Click a member to see only its posts, or pick an older swarm from the list.
+
+The page is read-only, uses no tokens, and is reachable only from your own computer. It works while the Claude Code session is open. To look at old swarms without a session, run this in the plugin folder and open the address it prints:
+
+```
+node server/board.mjs --ui
+```
+
+The page knows what members post and when they wait for each other. It does not see the files or commands they are working on.
+
 ## What is inside
 
 | Part | Purpose |
@@ -36,7 +48,8 @@ To stop workers from asking for permission each time they use the board, allow i
 | `skills/swarm` | How the main conversation plans, briefs and checks the team |
 | `agents/worker.md` | Rules for a member that owns a piece of the work |
 | `agents/verifier.md` | A member that checks work and has no file-editing tools |
-| `server/board.mjs` | The message board: `post`, `read` and `wait` |
+| `server/board.mjs` | The message board: `post`, `read`, `wait` and `show` |
+| `server/page.mjs`, `server/ui.*` | The live page |
 
 ## Good to know
 

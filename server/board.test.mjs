@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { get } from 'node:http';
 import { createInterface } from 'node:readline';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -31,9 +32,9 @@ after(async () => {
   await rm(dir, { recursive: true, force: true });
 });
 
-test('handshake lists the three tools', async () => {
+test('handshake lists the tools', async () => {
   assert.equal((await a.rpc('initialize', { protocolVersion: '2025-06-18' })).result.protocolVersion, '2025-06-18');
-  assert.deepEqual((await a.rpc('tools/list')).result.tools.map((t) => t.name), ['post', 'read', 'wait']);
+  assert.deepEqual((await a.rpc('tools/list')).result.tools.map((t) => t.name), ['post', 'read', 'wait', 'show']);
   assert.equal((await a.rpc('tools/call', { name: 'constructor' })).error.code, -32601);
 });
 
@@ -65,4 +66,26 @@ test('bad input is refused', async () => {
   for (const args of [{ board: '../evil', from: 'x', text: 'hi' }, { board: 'ok', from: 'all', text: 'hi' }, { board: 'ok', from: 'x', text: ' ' }]) {
     assert.equal((await a.call('post', args)).isError, true);
   }
+});
+
+test('the page serves posts and who is waiting, and refuses other hosts and paths', async () => {
+  await a.call('post', { board: 'p', from: 'coordinator', text: '<b>@docs</b> start' });
+  const link = new URL((await a.call('show', { board: 'p' })).text);
+  assert.equal(link.hash, '#p');
+  const waiting = a.call('wait', { board: 'p', me: 'docs', since: 1, timeout_seconds: 20 });
+  await new Promise((r) => setTimeout(r, 100));
+  const board = await (await fetch(new URL('/api/board/p', link))).json();
+  assert.deepEqual([board.posts[0].text, board.waiting], ['<b>@docs</b> start', ['docs']]);
+  await a.call('post', { board: 'p', from: 'cli', text: '@docs go' });
+  await waiting;
+  const later = await (await fetch(new URL('/api/board/p?since=1', link))).json();
+  assert.deepEqual([later.posts.map((p) => p.seq), later.waiting], [[2], []]);
+  assert.ok((await (await fetch(new URL('/api/boards', link))).json()).some((b) => b.id === 'p'));
+  assert.match(await (await fetch(link)).text(), /<!doctype html>/i);
+
+  const status = (path, host) => new Promise((done) => get({ port: link.port, host: '127.0.0.1', path, headers: { host } }, (r) => { r.resume(); done(r.statusCode); }));
+  assert.equal(await status('/api/boards', 'evil.example'), 403);
+  assert.equal(await status('/api/board/..%2fsecret', link.host), 404);
+  assert.equal(await status('/board.mjs', link.host), 404);
+  assert.equal((await fetch(link, { method: 'POST' })).status, 405);
 });

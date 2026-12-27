@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { startPage } from './page.mjs';
 
 const DIR = process.env.SWARM_BOARD_DIR || join(homedir(), '.claude', 'swarm-board');
 const POLL_MS = 300;
@@ -44,6 +45,11 @@ const TOOLS = [
       },
       required: ['board', 'me', 'since'],
     },
+  },
+  {
+    name: 'show',
+    description: 'Get the link to a live, read-only web page of this board for the user. It works on this computer while the session is open.',
+    inputSchema: { type: 'object', properties: { board }, required: ['board'] },
   },
 ];
 
@@ -90,6 +96,11 @@ function show(posts, limit) {
 
 const sizeOf = (file) => stat(file).then((s) => s.size, (e) => { if (e.code === 'ENOENT') return 0; throw e; });
 
+// Members of each board that are blocked in wait right now, in this process.
+const waiting = new Map();
+let page;
+const openPage = (port) => (page ??= startPage({ dir: DIR, port, load: (id) => load(fileOf(id)), isBoard: (id) => NAME.test(id), waiting: (id) => [...(waiting.get(id)?.values() ?? [])] }));
+
 const HANDLERS = {
   async post({ board, from, text }) {
     const file = fileOf(board);
@@ -117,16 +128,28 @@ const HANDLERS = {
     checkInt(since, 'since', 0, Number.MAX_SAFE_INTEGER);
     const deadline = Date.now() + 1000 * checkInt(timeout_seconds, 'timeout_seconds', 1, 600, 240);
     let seen = -1;
-    for (;;) {
-      const size = await sizeOf(file);
-      if (size !== seen) {
-        seen = size;
-        const fresh = (await load(file)).filter((p) => p.seq > since);
-        if (fresh.some((p) => p.from !== me && (any || callsOn(p.text, me)))) return show(fresh, 50);
+    const key = Symbol(me);
+    if (!waiting.has(board)) waiting.set(board, new Map());
+    waiting.get(board).set(key, me);
+    try {
+      for (;;) {
+        const size = await sizeOf(file);
+        if (size !== seen) {
+          seen = size;
+          const fresh = (await load(file)).filter((p) => p.seq > since);
+          if (fresh.some((p) => p.from !== me && (any || callsOn(p.text, me)))) return show(fresh, 50);
+        }
+        if (Date.now() >= deadline) return 'Nobody called on you yet. Carry on with other work, or finish your turn and say what you are waiting for.';
+        await sleep(POLL_MS, undefined, { signal });
       }
-      if (Date.now() >= deadline) return 'Nobody called on you yet. Carry on with other work, or finish your turn and say what you are waiting for.';
-      await sleep(POLL_MS, undefined, { signal });
+    } finally {
+      waiting.get(board).delete(key);
     }
+  },
+
+  async show({ board }) {
+    checkName(board, 'board');
+    return `${await openPage()}/#${board}`;
   },
 };
 
@@ -137,7 +160,7 @@ async function handle({ id, method, params = {} }) {
   if (method === 'notifications/cancelled') running.get(params.requestId)?.abort();
   if (id === undefined) return;
   if (method === 'initialize') {
-    return send({ id, result: { protocolVersion: params.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'swarm-board', version: '0.1.1' } } });
+    return send({ id, result: { protocolVersion: params.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'swarm-board', version: '0.2.0' } } });
   }
   if (method === 'ping') return send({ id, result: {} });
   if (method === 'tools/list') return send({ id, result: { tools: TOOLS } });
@@ -155,14 +178,18 @@ async function handle({ id, method, params = {} }) {
   }
 }
 
-const input = createInterface({ input: process.stdin });
-input.on('line', (line) => {
-  let msg;
-  try {
-    msg = JSON.parse(line);
-  } catch {
-    return send({ id: null, error: { code: -32700, message: 'Parse error' } });
-  }
-  handle(msg);
-});
-input.on('close', () => process.exit(0));
+if (process.argv[2] === '--ui') {
+  console.log(await openPage(Number(process.argv[3]) || 0));
+} else {
+  const input = createInterface({ input: process.stdin });
+  input.on('line', (line) => {
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      return send({ id: null, error: { code: -32700, message: 'Parse error' } });
+    }
+    handle(msg);
+  });
+  input.on('close', () => process.exit(0));
+}

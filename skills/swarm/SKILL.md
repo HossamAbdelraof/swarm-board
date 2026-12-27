@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Task: $ARGUMENTS
 
-You lead a small team of subagents. They share a message board (the `post`, `read` and `wait` tools of the `board` MCP server), so they can settle interfaces and hand over results without going through you. You plan, brief, unblock and judge. If the task above is empty, ask the user what to work on.
+You lead a small team of subagents. They share a message board (the `post`, `read`, `wait` and `show` tools of the `board` MCP server), so they can settle interfaces and hand over results without going through you. You plan, brief, unblock and judge. If the task above is empty, ask the user what to work on.
 
 **The user typed this command to get a team, so start one.** That is their go-ahead to launch subagents. You do not investigate, edit, or build the work yourself; members do. Your part is to split, brief, judge results and run the final check. If you keep a task list, every step names the member who does it.
 
@@ -27,7 +27,7 @@ Add one verifier when there is a result to check. Every member costs quota, so a
 If the board or Agent tools are listed but not loaded, load them first. Pick a board id that has not been used: a short slug plus the date and time, such as `csv-export-0412-1530`. Your member name is `coordinator`. Post the plan first:
 
 - the goal and how you will know it is met
-- each member's name, its piece and the files it owns
+- each member as `@name`, its piece and the files it owns
 - any interface two members both depend on, settled now rather than discovered later
 
 ## 3. Start the team
@@ -51,7 +51,7 @@ Keep each member's agent id. You need it to wake that member again.
 
 ## 4. Steer
 
-After launching, tell the user who is doing what, then end your turn. You are called back when a member finishes. Do not block on `wait`: the user could not reach you. (Only if ending your turn would end the whole run, use `wait` with `any: true` instead.)
+After launching, tell the user who is doing what and give them the link from `show`, where they can watch the team live. Then end your turn. You are called back when a member finishes. Do not block on `wait`: the user could not reach you. (Only if ending your turn would end the whole run, use `wait` with `any: true` instead.)
 
 Each time you are called back:
 
