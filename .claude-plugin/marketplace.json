@@ -1,0 +1,12 @@
+{
+  "name": "swarm-board",
+  "description": "The swarm-board plugin for Claude Code.",
+  "owner": { "name": "HossamAbdelraof" },
+  "plugins": [
+    {
+      "name": "swarm-board",
+      "source": "./",
+      "description": "Run several subagents in parallel on one task, talking to each other on a shared message board."
+    }
+  ]
+}

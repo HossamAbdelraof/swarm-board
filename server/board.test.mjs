@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+let dir;
+const servers = [];
+
+function start() {
+  const proc = spawn(process.execPath, [fileURLToPath(new URL('./board.mjs', import.meta.url))], {
+    env: { ...process.env, SWARM_BOARD_DIR: dir }, stdio: ['pipe', 'pipe', 'inherit'],
+  });
+  servers.push(proc);
+  const pending = new Map();
+  let next = 1;
+  createInterface({ input: proc.stdout }).on('line', (l) => { const m = JSON.parse(l); pending.get(m.id)?.(m); });
+  const write = (m) => proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
+  const rpc = (method, params) => new Promise((done) => { const id = next++; pending.set(id, done); write({ id, method, params }); });
+  const call = async (name, args) => { const { result } = await rpc('tools/call', { name, arguments: args }); return { text: result.content[0].text, isError: !!result.isError }; };
+  return { rpc, call };
+}
+
+let a, b;
+before(async () => { dir = await mkdtemp(join(tmpdir(), 'swarm-board-')); a = start(); b = start(); });
+after(async () => {
+  await Promise.all(servers.map((p) => new Promise((done) => { p.on('exit', done); p.stdin.end(); })));
+  await rm(dir, { recursive: true, force: true });
+});
+
+test('handshake lists the three tools', async () => {
+  assert.equal((await a.rpc('initialize', { protocolVersion: '2025-06-18' })).result.protocolVersion, '2025-06-18');
+  assert.deepEqual((await a.rpc('tools/list')).result.tools.map((t) => t.name), ['post', 'read', 'wait']);
+  assert.equal((await a.rpc('tools/call', { name: 'constructor' })).error.code, -32601);
+});
+
+test('a wait sleeps through chatter and wakes on a mention, across processes', async () => {
+  let woke = false;
+  const waiting = b.call('wait', { board: 'w', me: 'docs', since: 0, timeout_seconds: 20 }).then((r) => { woke = true; return r; });
+  await a.call('post', { board: 'w', from: 'parser', text: 'mail me@docs.io, or @docs-2' });
+  await new Promise((r) => setTimeout(r, 900));
+  assert.equal(woke, false);
+  await a.call('post', { board: 'w', from: 'parser', text: '@docs, API is ready' });
+  const { text } = await waiting;
+  assert.match(text, /#1 [\s\S]*#2 .*@docs, API is ready/);
+});
+
+test('own posts do not wake you, and a quiet wait times out', async () => {
+  await a.call('post', { board: 'q', from: 'docs', text: '@all starting' });
+  assert.match((await a.call('wait', { board: 'q', me: 'docs', since: 0, timeout_seconds: 1 })).text, /Nobody called/);
+});
+
+test('concurrent posts from two processes all get their own number', async () => {
+  const posts = Array.from({ length: 40 }, (_, i) => (i % 2 ? a : b).call('post', { board: 'c', from: 'x', text: `m${i}` }));
+  const seqs = (await Promise.all(posts)).map((r) => Number(r.text.match(/#(\d+)/)[1]));
+  assert.deepEqual(seqs.sort((x, y) => x - y), Array.from({ length: 40 }, (_, i) => i + 1));
+  const page = (await a.call('read', { board: 'c', since: 10, limit: 5 })).text;
+  assert.match(page, /^#11 [\s\S]*#15 [\s\S]*25 more: read with since=15$/);
+});
+
+test('bad input is refused', async () => {
+  for (const args of [{ board: '../evil', from: 'x', text: 'hi' }, { board: 'ok', from: 'all', text: 'hi' }, { board: 'ok', from: 'x', text: ' ' }]) {
+    assert.equal((await a.call('post', args)).isError, true);
+  }
+});
