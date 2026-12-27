@@ -26,7 +26,7 @@ Add one verifier when there is a result to check. Every member costs quota, so a
 
 If the board or Agent tools are listed but not loaded, load them first. Pick a board id that has not been used: a short slug plus the date and time, such as `csv-export-0412-1530`. Your member name is `coordinator`. Post the plan first:
 
-- the goal and how you will know it is met
+- first a line `Goal: …`, one short plain sentence with no file paths (it is the headline of the live page), then how you will know it is met
 - each member as `@name`, its piece and the files it owns
 - any interface two members both depend on, settled now rather than discovered later
 

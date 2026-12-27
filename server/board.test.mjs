@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { get } from 'node:http';
@@ -13,7 +13,7 @@ const servers = [];
 
 function start() {
   const proc = spawn(process.execPath, [fileURLToPath(new URL('./board.mjs', import.meta.url))], {
-    env: { ...process.env, SWARM_BOARD_DIR: dir }, stdio: ['pipe', 'pipe', 'inherit'],
+    env: { ...process.env, SWARM_BOARD_DIR: dir, CLAUDE_CONFIG_DIR: dir }, stdio: ['pipe', 'pipe', 'inherit'],
   });
   servers.push(proc);
   const pending = new Map();
@@ -88,4 +88,38 @@ test('the page serves posts and who is waiting, and refuses other hosts and path
   assert.equal(await status('/api/board/..%2fsecret', link.host), 404);
   assert.equal(await status('/board.mjs', link.host), 404);
   assert.equal((await fetch(link, { method: 'POST' })).status, 405);
+});
+
+test('the page shows what a member is doing, from its log', async () => {
+  const logs = join(dir, 'projects', 'demo', 'session', 'subagents');
+  const at = (sec) => new Date(Date.now() - 60000 + sec * 1000).toISOString();
+  const row = (type, sec, content, stop_reason) => `${JSON.stringify({ type, timestamp: at(sec), message: { content, stop_reason } })}\n`;
+  const use = (id, name, input) => [{ type: 'tool_use', id, name, input }];
+  const log = join(logs, 'agent-1.jsonl');
+  await mkdir(logs, { recursive: true });
+  await writeFile(join(logs, 'agent-1.meta.json'), JSON.stringify({ agentType: 'swarm-board:worker', description: 'Write docs' }));
+  await writeFile(join(logs, 'agent-2.meta.json'), JSON.stringify({ agentType: 'general-purpose' }));
+  await writeFile(log, row('user', 0, 'Board id: act. Your member name: docs.')
+    + row('assistant', 1, use('a', 'mcp__plugin_swarm-board_board__read', { board: 'act' })) + row('user', 2, [{ type: 'tool_result', tool_use_id: 'a' }])
+    + 'not json\n'
+    + row('assistant', 3, use('b', 'Edit', { file_path: 'C:\\\\x\\\\guide.md' })) + row('user', 4, [{ type: 'tool_result', tool_use_id: 'b' }])
+    + row('assistant', 5, use('c', 'Bash', { command: 'cd /x && timeout 60 cargo test --all' })));
+  // Server b has not looked for logs yet; a would wait for its next rescan.
+  const link = (await b.call('show', { board: 'act' })).text;
+  const look = async (rev = '') => (await fetch(new URL(`/api/board/act?rev=${encodeURIComponent(rev)}`, link))).json();
+
+  let seen = await look();
+  assert.equal(seen.agents.length, 1);
+  assert.deepEqual([seen.agents[0].name, seen.agents[0].role, seen.agents[0].state, seen.agents[0].now], ['docs', 'worker', 'working', 'Running cargo test']);
+  assert.match(seen.agents[0].steps[1].what, /^Editing guide\.md$/);
+  assert.equal((await look(seen.rev)).agents, undefined);
+
+  // A line arriving in two pieces is read once it is whole.
+  const next = row('user', 6, [{ type: 'tool_result', tool_use_id: 'c' }]) + row('assistant', 7, use('d', 'mcp__plugin_swarm-board_board__wait', { board: 'act', me: 'docs', since: 0 }));
+  await appendFile(log, next.slice(0, -20));
+  assert.equal((await look()).agents[0].steps.length, 3);
+  await appendFile(log, next.slice(-20));
+  assert.equal((await look()).agents[0].state, 'waiting');
+  await appendFile(log, row('user', 8, [{ type: 'tool_result', tool_use_id: 'd' }]) + row('assistant', 9, [{ type: 'text', text: 'All done' }], 'end_turn'));
+  assert.equal((await look()).agents[0].state, 'finished');
 });

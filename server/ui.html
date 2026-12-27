@@ -9,23 +9,36 @@
 </head>
 <body>
 <header>
-  <h1>Swarm board</h1>
-  <label for="boards">Swarm</label>
-  <select id="boards"></select>
-  <p id="connection" role="status"></p>
-</header>
-<section id="switchboard" aria-label="Members and who calls on whom">
-  <div id="panel">
-    <div id="members"></div>
-    <svg id="cords" aria-hidden="true"></svg>
+  <div>
+    <h1 id="goal">Swarm board</h1>
+    <p id="summary" role="status"></p>
   </div>
+  <label>Swarm <select id="boards"></select></label>
+</header>
+<section id="map" aria-label="What each member is doing" hidden>
+  <div id="names"></div>
+  <div id="track"><svg id="lines" aria-hidden="true"></svg></div>
 </section>
-<main id="feed" tabindex="0" aria-label="Conversation">
-  <div id="filter" hidden><span></span><button type="button">Show everyone</button></div>
-  <ol id="posts"></ol>
-  <p id="empty" hidden></p>
+<p id="legend" hidden>
+  <span><i class="k-work"></i>Working</span>
+  <span><i class="k-idle"></i>Waiting or idle</span>
+  <span><i class="k-edit"></i>Changed a file</span>
+  <span><i class="k-post"></i>Posted</span>
+  <span><i class="k-call"></i>Called on another member</span>
+</p>
+<div id="tip" hidden></div>
+<main>
+  <section id="talk" aria-labelledby="talk-title">
+    <h2 id="talk-title">Conversation</h2>
+    <button id="clear" type="button" hidden>Show everyone</button>
+    <ol id="posts"></ol>
+    <p id="empty" hidden></p>
+  </section>
+  <aside>
+    <section id="work" hidden><h2 id="work-title">Latest steps</h2><ol id="steps"></ol></section>
+    <section id="changes" hidden><h2>Files changed</h2><ul id="files"></ul></section>
+  </aside>
 </main>
-<button id="latest" type="button" hidden>Go to latest post</button>
 <script type="module" src="/ui.js"></script>
 </body>
 </html>

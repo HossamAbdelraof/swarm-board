@@ -2,6 +2,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
+import { activityOf } from './activity.mjs';
 
 const FILES = {
   '/': ['ui.html', 'text/html'],
@@ -23,7 +24,8 @@ export async function startPage({ dir, port = 0, load, isBoard, waiting }) {
     if (id && isBoard(id)) {
       const since = Number(url.searchParams.get('since')) || 0;
       const posts = (await load(id)).filter((p) => p.seq > since).map(({ seq, at, from, text }) => ({ seq, at, from, text }));
-      return ['application/json', JSON.stringify({ posts, waiting: waiting(id) })];
+      const { rev, agents } = await activityOf(id);
+      return ['application/json', JSON.stringify({ posts, waiting: waiting(id), rev, agents: rev === url.searchParams.get('rev') ? undefined : agents })];
     }
     if (!Object.hasOwn(FILES, url.pathname)) return null;
     const [file, type] = FILES[url.pathname];
