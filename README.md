@@ -52,3 +52,7 @@ claude --plugin-dir .
 ## Status
 
 Early version. The board server has automated tests, and its worker rules were tried with two live subagents. The full `/swarm-board:swarm` flow has not been tested end to end yet; please open an issue if something misbehaves.
+
+## License
+
+[MIT](LICENSE)
